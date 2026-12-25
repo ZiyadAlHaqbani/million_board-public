@@ -3,42 +3,40 @@ package handlers
 import (
 	"encoding/json"
 	"io"
-	"log"
 	"million_board/auth"
+	"million_board/services"
+	"million_board/types"
 	"net/http"
 )
 
 func HandleRegister(w http.ResponseWriter, r *http.Request) {
 
-	respBytes, err := io.ReadAll(r.Body)
+	reqBytes, err := io.ReadAll(r.Body)
 	if err != nil {
-		http.Error(w, "couldn't read request body", http.StatusInternalServerError)
+		http.Error(w, "خطأ في معالجة البيانات", http.StatusInternalServerError)
 		return
 	}
 	defer r.Body.Close()
-	log.Printf("respBytes: %v", respBytes)
 
-	var responseJson map[string]interface{}
-	err = json.Unmarshal(respBytes, &responseJson)
+	var request types.RegisterRequest
+	err = json.Unmarshal(reqBytes, &request)
 	if err != nil {
-		http.Error(w, "request json invalid", http.StatusBadRequest)
+		http.Error(w, "البيانات المدخلة غير صحيحة", http.StatusBadRequest)
 		return
 	}
 
-	newPlayerNameObject, exists := responseJson["Name"]
-	if !exists {
-		http.Error(w, "request body doesn't have field 'Name'", http.StatusBadRequest)
-		return
-	}
-	newPlayerName, valid := newPlayerNameObject.(string)
-	if !valid {
-		http.Error(w, "'Name' isn't a string", http.StatusBadRequest)
+	if CheckForNilFields_shallow(&request) || *request.Name == "" || *request.Password == "" {
+		http.Error(w, "البيانات المدخلة ناقصة", http.StatusBadRequest)
 		return
 	}
 
-	msg, err := auth.RegisterPlayer(newPlayerName)
+	msg, _, err := auth.RegisterPlayer(*request.Name, *request.Password, clientAddress(r))
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		status := http.StatusInternalServerError
+		if err == auth.ErrTooManyAttempts {
+			status = http.StatusTooManyRequests
+		}
+		http.Error(w, err.Error(), status)
 		return
 	}
 
@@ -46,38 +44,30 @@ func HandleRegister(w http.ResponseWriter, r *http.Request) {
 }
 
 func HandleLogin(w http.ResponseWriter, r *http.Request) {
-	respBytes, err := io.ReadAll(r.Body)
+	reqBytes, err := io.ReadAll(r.Body)
 	if err != nil {
-		http.Error(w, "couldn't read request body", http.StatusInternalServerError)
+		http.Error(w, "خطأ في معالجة البيانات", http.StatusInternalServerError)
 		return
 	}
 	defer r.Body.Close()
-	log.Printf("respBytes: %v", respBytes)
 
-	var requestJson map[string]interface{}
-	err = json.Unmarshal(respBytes, &requestJson)
+	var request types.LoginRequest
+	err = json.Unmarshal(reqBytes, &request)
 	if err != nil {
-		http.Error(w, "request json invalid", http.StatusBadRequest)
+		http.Error(w, "البيانات المدخلة غير صحيحة", http.StatusBadRequest)
 		return
 	}
 
-	playerNameObject, exists := requestJson["Name"]
-	if !exists {
-		http.Error(w, "request body doesn't have field 'Name'", http.StatusBadRequest)
-		return
-	}
-	playerName, valid := playerNameObject.(string)
-	if !valid {
-		http.Error(w, "'Name' isn't a string", http.StatusBadRequest)
+	if CheckForNilFields_shallow(&request) || *request.Name == "" || *request.Password == "" {
+		http.Error(w, "البيانات المدخلة ناقصة", http.StatusBadRequest)
 		return
 	}
 
-	if playerName == "" {
-		http.Error(w, "'Name' cannot be empty", http.StatusBadRequest)
+	token, err := auth.LoginPlayer(*request.Name, *request.Password, clientAddress(r))
+	if err == auth.ErrTooManyAttempts {
+		http.Error(w, err.Error(), http.StatusTooManyRequests)
 		return
 	}
-
-	token, err := auth.LoginPlayer(playerName)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusUnauthorized)
 		return
@@ -85,7 +75,7 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 
 	tokenJson, err := json.Marshal(token)
 	if err != nil {
-		http.Error(w, "failed to marshal token", http.StatusInternalServerError)
+		http.Error(w, "عذراً، فشل في إصدار هوية الدخول", http.StatusInternalServerError)
 		return
 	}
 
@@ -97,19 +87,25 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 func VerifyToken(w http.ResponseWriter, r *http.Request) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" {
-		http.Error(w, "missing 'Authorization' header", http.StatusBadRequest)
+		http.Error(w, "ترويسة 'Authorization' مفقودة", http.StatusUnauthorized)
 		return
 	}
 
-	player, err := auth.VerifyToken(authHeader)
+	claim, err := auth.VerifyToken(authHeader)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return
+	}
+
+	player, err := services.Mongo.GetPlayer(claim.Name)
+	if err != nil {
+		http.Error(w, "تعذر الوصول لبيانات الملف الشخصي", http.StatusInternalServerError)
 		return
 	}
 
 	playerJson, err := json.Marshal(player)
 	if err != nil {
-		http.Error(w, "failed to marshal player", http.StatusInternalServerError)
+		http.Error(w, "فشل في معالجة بيانات الملف الشخصي", http.StatusInternalServerError)
 		return
 	}
 

@@ -6,10 +6,43 @@ body {
 }
 
 #app {
-    width: 100%;
+    width: 100vw;
     height: 100vh;
+    margin: 0;
+    padding: 0;
+    background-color: #000;
     overflow: hidden;
+}
+
+#game-container {
+    width: 100%;
+    height: 100%;
+}
+
+.login-input {
+    box-sizing: border-box;
+    /* Essential for correct width calculation */
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    color: white;
+    font-family: 'Arial', sans-serif;
+    padding: 0 15px;
+    /* Side padding only */
+    font-size: 18px;
+    outline: none;
+    border-radius: 4px;
+    width: 300px;
+    /* Match the button width exactly */
+    height: 50px;
+    /* Match the previous rectangle height */
+    text-align: right;
     display: flex;
-    justify-content: center;
     align-items: center;
+    z-index: 9999;
+    pointer-events: auto;
+}
+
+.login-input:focus {
+    border-color: #00c3ff;
+    box-shadow: 0 0 10px rgba(0, 195, 255, 0.3);
 }

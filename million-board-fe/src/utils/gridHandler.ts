@@ -1,10 +1,10 @@
 import { GameObjects, Scene, Types } from "phaser";
 
-interface ClippedRect{
-    x0 : number,
-    y0 : number,
-    x1 : number,
-    y1 : number,
+interface ClippedRect {
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
 
 };
 
@@ -12,37 +12,37 @@ export class GridHandler {
   static GetClippingFrustum(
     camera: Phaser.Cameras.Scene2D.Camera,
     grids: Array<Uint32Array>
-  ) : {x: number, y: number, width: number, height: number} | undefined {
+  ): { x: number, y: number, width: number, height: number } | undefined {
     const frustum = camera.worldView;
 
     const top_left = { x: frustum.x, y: frustum.y };
     const width = frustum.width;
     const height = frustum.height;
 
-    const CELL_SIZE = (256/3);
+    const CELL_SIZE = (256 / 3);
     const clipped_frustum = this.getClippedRect(
-        {width: 729, height: 729},
-        frustum.x / CELL_SIZE,
-        frustum.y / CELL_SIZE,
-        frustum.width / CELL_SIZE,
-        frustum.height / CELL_SIZE,
+      { width: 729, height: 729 },
+      frustum.x / CELL_SIZE,
+      frustum.y / CELL_SIZE,
+      frustum.width / CELL_SIZE,
+      frustum.height / CELL_SIZE,
     );
 
     // camera outside the play area
-    if(clipped_frustum == undefined){
-        return;
+    if (clipped_frustum == undefined) {
+      return;
     }
 
     return {
-        x: clipped_frustum.x0,
-        y: clipped_frustum.y0,
-        width: clipped_frustum.x0 - clipped_frustum.x1,
-        height: clipped_frustum.y0 - clipped_frustum.y1,
+      x: clipped_frustum.x0,
+      y: clipped_frustum.y0,
+      width: clipped_frustum.x0 - clipped_frustum.x1,
+      height: clipped_frustum.y0 - clipped_frustum.y1,
     };
   }
 
   private static getClippedRect(
-    frustum : {width: number, height: number},
+    frustum: { width: number, height: number },
     x: number,
     y: number,
     w: number,
